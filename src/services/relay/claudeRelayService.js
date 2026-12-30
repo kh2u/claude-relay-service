@@ -665,6 +665,10 @@ class ClaudeRelayService {
 
       const isRealClaudeCodeRequest = this._isActualClaudeCodeRequest(requestBody, clientHeaders)
       const processedBody = this._processRequestBody(requestBody, account, isRealClaudeCodeRequest)
+      // count_tokens 不接受 metadata（上游返回 400），注入的和客户端自带的都要去掉
+      if (options.customPath === '/v1/messages/count_tokens') {
+        delete processedBody.metadata
+      }
       // 🧹 内存优化：存储到 bodyStore，避免闭包捕获
       const originalBodyString = JSON.stringify(processedBody)
       bodyStoreIdNonStream = ++this._bodyStoreIdCounter

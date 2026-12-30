@@ -114,3 +114,42 @@ describe('count_tokens goes through the same rewriting', () => {
     sent.mockRestore()
   })
 })
+
+describe('metadata on count_tokens', () => {
+  const send = async (body, options) => {
+    scheduler.selectAccountForApiKey.mockResolvedValue({
+      accountId: 'a',
+      accountType: 'claude-official'
+    })
+    const sent = jest
+      .spyOn(relay, '_makeClaudeRequest')
+      .mockResolvedValue({ statusCode: 200, headers: {}, body: '{"input_tokens":1}' })
+    jest.spyOn(relay, '_getProxyAgent').mockResolvedValue(null)
+    await relay.relayRequest(
+      body,
+      { id: 'k', name: 'k' },
+      null,
+      null,
+      { 'user-agent': 'my-agent/1.0' },
+      { skipUsageRecord: true, ...options }
+    )
+    const out = sent.mock.calls[0][0]
+    sent.mockRestore()
+    return out
+  }
+  const plain = () => ({ model: 'claude-haiku-5-5', messages: [{ role: 'user', content: 'hi' }] })
+  const countTokens = { customPath: '/v1/messages/count_tokens' }
+
+  it('is not injected', async () => {
+    expect(await send(plain(), countTokens)).not.toHaveProperty('metadata')
+  })
+
+  it('sent by the client is removed', async () => {
+    const out = await send({ ...plain(), metadata: { user_id: 'x' } }, countTokens)
+    expect(out).not.toHaveProperty('metadata')
+  })
+
+  it('is still injected on normal messages requests', async () => {
+    expect((await send(plain(), {})).metadata.user_id).toBeDefined()
+  })
+})
